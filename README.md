@@ -15,7 +15,13 @@ Override the C compiler with `PIN_CC=clang` (default: `cc`).
 
 ## Agent Skill
 
-Install [skills/pin/SKILL.md](skills/pin/SKILL.md) into your agent's skills directory (for example `~/.gemini/config/skills/pin/SKILL.md` or `~/.agents/skills/pin/SKILL.md`) so any agent can write, build, and optimize `.pin` programs immediately.
+Give your agent this prompt to install the Pin skill:
+
+```text
+Install the Pin skill from https://raw.githubusercontent.com/lettermantest/pin/main/skills/pin/SKILL.md into your global skills directory as `pin/SKILL.md`.
+```
+
+Or copy [skills/pin/SKILL.md](skills/pin/SKILL.md) into `~/.gemini/config/skills/pin/SKILL.md` (or `~/.agents/skills/pin/SKILL.md`).
 
 ## Spec & Benchmarks
 
