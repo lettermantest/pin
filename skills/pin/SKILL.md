@@ -15,8 +15,8 @@ cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
 Transpiling takes ~2 ms; total build time is dominated by `cc` (~120–150 ms with `-pipe`). Override C compiler with `PIN_CC=clang` (or `gcc`, `tcc`).
 
 ## CLI
-- `pin build <file.pin> [-o out] [-O0..-O3]` — transpile + compile native exe (default `-o` strips `.pin`, default `-O2`).
-- `pin run <file.pin> [-- args...]` — compile to temp binary at `-O2`, run it, delete it.
+- `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile + compile native exe (default `-o` strips `.pin`, default `-O2`).
+- `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — compile to temp binary, run it, delete it.
 - `pin c <file.pin>` — emit generated C99 to stdout (use to debug `cc` errors).
 
 ## Syntax Reference (LL(1), brace-delimited, no indentation rules)
@@ -24,6 +24,7 @@ Transpiling takes ~2 ms; total build time is dominated by `cc` (~120–150 ms wi
 ### Top-level declarations
 | Form | Meaning | C99 output |
 |---|---|---|
+| `I <raylib.h>` / `I "foo.h"` | Include C header | `#include <raylib.h>` |
 | `T Name { a: i64, b: f64 }` | Struct (comma optional) | `typedef struct { int64_t a; double b; } Name;` |
 | `F name(a: i64) -> i64 { ... }` | Function (`-> ret` omitted = `void`) | `int64_t name(int64_t a) { ... }` |
 | `F main() { ... }` | Entry point (auto-returns `0`) | `int main() { ... return 0; }` |

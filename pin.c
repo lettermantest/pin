@@ -414,6 +414,29 @@ static void emit_params(Parser *pr) {
 
 static void emit_top(Parser *pr) {
     Tok t = next(pr);
+    if (tok_is(t, "I")) {
+        Tok nxt = peek(pr);
+        sb_puts(&pr->out, "#include ");
+        if (nxt.kind == TK_STR) {
+            next(pr);
+            sb_putn(&pr->out, nxt.text, nxt.len);
+        } else if (nxt.kind == TK_OP && nxt.len == 1 && nxt.text[0] == '<') {
+            next(pr);
+            sb_putc(&pr->out, '<');
+            while (peek(pr).kind != TK_EOF &&
+                   !(peek(pr).kind == TK_OP && peek(pr).len == 1 && peek(pr).text[0] == '>')) {
+                Tok k = next(pr);
+                sb_putn(&pr->out, k.text, k.len);
+            }
+            if (peek(pr).kind == TK_EOF) tok_err(nxt, "unterminated <include>");
+            next(pr);
+            sb_putc(&pr->out, '>');
+        } else {
+            tok_err(nxt, "expected \"header.h\" or <header.h> after I");
+        }
+        sb_putc(&pr->out, '\n');
+        return;
+    }
     if (tok_is(t, "T")) {
         Tok name = expect(pr, TK_ID, "struct name");
         expect(pr, TK_LBRACE, "{");
@@ -495,7 +518,7 @@ static void emit_top(Parser *pr) {
         }
         return;
     }
-    tok_err(t, "expected top-level T, F, E, or C");
+    tok_err(t, "expected top-level I, T, F, E, or C");
 }
 
 static char *read_file(const char *path) {
@@ -564,7 +587,14 @@ static char *default_out_name(const char *in) {
     return out;
 }
 
-static void build_exe(const char *in_path, const char *out_path, const char *opt) {
+static bool is_cc_flag(const char *a) {
+    return strncmp(a, "-l", 2) == 0 || strncmp(a, "-L", 2) == 0 ||
+           strncmp(a, "-I", 2) == 0 || strncmp(a, "-D", 2) == 0 ||
+           strncmp(a, "-Wl,", 4) == 0 || strcmp(a, "-pthread") == 0;
+}
+
+static void build_exe(const char *in_path, const char *out_path, const char *opt,
+                      char **extra, int n_extra) {
     char *src = read_file(in_path);
     StrBuf c = compile_pin_to_c(src);
     free(src);
@@ -578,14 +608,27 @@ static void build_exe(const char *in_path, const char *out_path, const char *opt
     free(c.data);
     const char *cc = getenv("PIN_CC");
     if (!cc || !*cc) cc = "cc";
-    char *argv[] = {(char *)cc, "-std=c99", "-pipe", (char *)opt, "-x", "c", cpath, "-o", (char *)out_path, NULL};
+    char **argv = calloc((size_t)(n_extra + 9), sizeof(char *));
+    int k = 0;
+    argv[k++] = (char *)cc;
+    argv[k++] = "-std=c99";
+    argv[k++] = "-pipe";
+    argv[k++] = (char *)opt;
+    argv[k++] = "-x";
+    argv[k++] = "c";
+    argv[k++] = cpath;
+    for (int i = 0; i < n_extra; i++) argv[k++] = extra[i];
+    argv[k++] = "-o";
+    argv[k++] = (char *)out_path;
+    argv[k] = NULL;
     int rc = run_cmd(argv);
+    free(argv);
     unlink(cpath);
     if (rc != 0) die("C compiler failed (%d)", rc);
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3) die("usage: pin <c|build|run> <file.pin> [-o out] [-O0..-O3] [-- args...]");
+    if (argc < 3) die("usage: pin <c|build|run> <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
     const char *cmd = argv[1];
     const char *in = argv[2];
     if (strcmp(cmd, "c") == 0) {
@@ -599,24 +642,37 @@ int main(int argc, char **argv) {
     if (strcmp(cmd, "build") == 0) {
         char *out = NULL;
         const char *opt = "-O2";
+        char **extra = calloc((size_t)argc, sizeof(char *));
+        int n_extra = 0;
         for (int i = 3; i < argc; i++) {
             if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) out = argv[++i];
             else if (strncmp(argv[i], "-O", 2) == 0) opt = argv[i];
+            else if (is_cc_flag(argv[i])) extra[n_extra++] = argv[i];
             else die("unknown flag: %s", argv[i]);
         }
         char *alloc_out = out ? NULL : default_out_name(in);
-        build_exe(in, out ? out : alloc_out, opt);
+        build_exe(in, out ? out : alloc_out, opt, extra, n_extra);
+        free(extra);
         free(alloc_out);
         return 0;
     }
     if (strcmp(cmd, "run") == 0) {
+        const char *opt = "-O2";
+        char **extra = calloc((size_t)argc, sizeof(char *));
+        int n_extra = 0;
+        int start = 3;
+        while (start < argc) {
+            if (strcmp(argv[start], "--") == 0) { start++; break; }
+            if (strncmp(argv[start], "-O", 2) == 0) opt = argv[start++];
+            else if (is_cc_flag(argv[start])) extra[n_extra++] = argv[start++];
+            else break;
+        }
         char bin[] = "/tmp/pin_bin_XXXXXX";
         int fd = mkstemp(bin);
         if (fd < 0) die("mkstemp failed");
         close(fd);
-        build_exe(in, bin, "-O2");
-        int start = 3;
-        if (start < argc && strcmp(argv[start], "--") == 0) start++;
+        build_exe(in, bin, opt, extra, n_extra);
+        free(extra);
         char **run_argv = calloc((size_t)(argc - start + 2), sizeof(char *));
         run_argv[0] = bin;
         for (int i = start; i < argc; i++) run_argv[i - start + 1] = argv[i];

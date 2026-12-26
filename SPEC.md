@@ -3,8 +3,8 @@
 Minimal, regular, low-token language that transpiles 1:1 to C99 for fast compile, fast runtime, and minimal RAM. No GC, no runtime, no hidden allocations.
 
 ## CLI
-- `pin build <file.pin> [-o out] [-O3]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
-- `pin run <file.pin> [-- args...]` — build to a temp binary, run it, remove it.
+- `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
+- `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — build to a temp binary, run it, remove it.
 - `pin c <file.pin>` — emit generated C99 to stdout.
 
 ## Types
@@ -12,6 +12,7 @@ Minimal, regular, low-token language that transpiles 1:1 to C99 for fast compile
 Pointers: `*T` (e.g. `*i64`). Fixed arrays: `T[N]` (e.g. `i64[8]`). User structs by name.
 
 ## Top-Level Declarations
+- Include C header: `I <raylib.h>` or `I "game.h"`
 - Struct: `T Name { field: type, field2: type }` (comma optional)
 - Function: `F name(a: type, b: type) -> ret { ... }` (omit `-> ret` for `void`; `F main() -> i32` or `F main()`)
 - Extern C: `E name(a: type) -> ret` (use `...` for variadic C functions)
