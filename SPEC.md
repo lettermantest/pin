@@ -3,6 +3,7 @@
 Minimal, regular, low-token language that transpiles 1:1 to C99 for fast compile, fast runtime, and minimal RAM. No GC, no runtime, no hidden allocations.
 
 ## CLI
+- `pin <file.pin> [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (shorthand for `pin run`).
 - `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
 - `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — build to a temp binary, run it, remove it.
 - `pin c <file.pin>` — emit generated C99 to stdout.

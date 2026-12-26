@@ -15,6 +15,7 @@ cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
 Transpiling takes ~2 ms; total build time is dominated by `cc` (~120–150 ms with `-pipe`). Override C compiler with `PIN_CC=clang` (or `gcc`, `tcc`).
 
 ## CLI
+- `pin <file.pin> [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (default shorthand).
 - `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile + compile native exe (default `-o` strips `.pin`, default `-O2`).
 - `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — compile to temp binary, run it, delete it.
 - `pin c <file.pin>` — emit generated C99 to stdout (use to debug `cc` errors).

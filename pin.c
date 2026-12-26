@@ -628,9 +628,17 @@ static void build_exe(const char *in_path, const char *out_path, const char *opt
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3) die("usage: pin <c|build|run> <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
+    if (argc < 2) die("usage: pin [c|build|run] <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
     const char *cmd = argv[1];
     const char *in = argv[2];
+    size_t clen = strlen(cmd);
+    bool bare = (clen > 4 && strcmp(cmd + clen - 4, ".pin") == 0);
+    if (bare) {
+        in = cmd;
+        cmd = "run";
+    } else if (argc < 3) {
+        die("usage: pin [c|build|run] <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
+    }
     if (strcmp(cmd, "c") == 0) {
         char *src = read_file(in);
         StrBuf c = compile_pin_to_c(src);
@@ -660,7 +668,7 @@ int main(int argc, char **argv) {
         const char *opt = "-O2";
         char **extra = calloc((size_t)argc, sizeof(char *));
         int n_extra = 0;
-        int start = 3;
+        int start = bare ? 2 : 3;
         while (start < argc) {
             if (strcmp(argv[start], "--") == 0) { start++; break; }
             if (strncmp(argv[start], "-O", 2) == 0) opt = argv[start++];
