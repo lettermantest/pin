@@ -1,0 +1,9 @@
+// Hello World in Pin
+F main() {
+    ps("hello from pin")
+    v s: i64 = 0
+    ~ i: i64 = 1..11 {
+        s = s + i
+    }
+    pi(s)
+}

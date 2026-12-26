@@ -1,0 +1,31 @@
+// Structs, functions, recursion, and branching in Pin
+T V2 {
+    x: i64
+    y: i64
+}
+
+F dot(a: V2, b: V2) -> i64 {
+    ^ a.x * b.x + a.y * b.y
+}
+
+F fib(n: i64) -> i64 {
+    ? n <= 1 {
+        ^ n
+    }
+    ^ fib(n - 1) + fib(n - 2)
+}
+
+F main() {
+    v a: V2 = {3, 4}
+    v b: V2 = {5, 6}
+    pi(dot(a, b))
+    pi(fib(20))
+    v k: i64 = 0
+    ~ k < 5 {
+        ? k == 3 {
+            brk
+        }
+        k = k + 1
+    }
+    pi(k)
+}
