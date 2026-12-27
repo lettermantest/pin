@@ -1,6 +1,14 @@
-# Pin 📌
+<p align="center">
+  <img src="docs/logo-wordmark.svg" alt="nanopin" width="360">
+</p>
+
+# nanopin (Pin)
+
+This version of Pin is named **nanopin**, built for smaller work: tiny single-file native tools, benchmarks, and tight hot loops.
 
 Ultra-small, agent-first programming language that transpiles 1:1 to C99 and compiles into tiny native executables. No GC, no runtime, no hidden allocations.
+
+**Site & Benchmarks:** https://lettermantest.github.io/pin/
 
 ## Build & Run
 

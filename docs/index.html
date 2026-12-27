@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nanopin: ultra-small, agent-first C99 language</title>
+  <meta name="description" content="nanopin is an ultra-small, agent-first programming language built for smaller work. It transpiles 1:1 to C99 and compiles into tiny native executables with no GC, no runtime, and no hidden allocations.">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --bg-dot: #191f28;
+      --surface: #11151b;
+      --surface-2: #161b23;
+      --border: #2a323f;
+      --border-hi: #3f4b5e;
+      --shadow: #050608;
+      --text: #eef2f6;
+      --muted: #8b95a5;
+      --accent: #ff4d5a;
+      --accent-hi: #ff7a84;
+      --accent-dark: #9e2230;
+      --blood: #5ea1ff;
+      --rust: #f09a5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(var(--bg-dot) 1px, transparent 1px);
+      background-size: 16px 16px;
+      animation: bg-drift 18s linear infinite;
+      color: var(--text);
+      font-family: var(--mono);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .pixel {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 13, 16, 0.94);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.04em;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      padding: 4px 2px;
+      border-bottom: 2px solid transparent;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      border: 2px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 4px 4px 0 var(--shadow);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.08s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--text);
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--shadow);
+    }
+
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--shadow);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent-hi);
+      color: #fff;
+      box-shadow: 4px 4px 0 var(--accent-dark);
+    }
+
+    .btn-primary:hover {
+      background: #f23e4c;
+      border-color: #ffb0b6;
+      box-shadow: 5px 5px 0 var(--accent-dark);
+    }
+
+    .btn-primary:active {
+      box-shadow: 2px 2px 0 var(--accent-dark);
+    }
+
+    .hero {
+      padding: 54px 0 38px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .hero-stage {
+      position: relative;
+      perspective: 720px;
+      padding: 12px 34px 44px 10px;
+      transform-style: preserve-3d;
+    }
+
+    .code-bubble {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #4a5970;
+      background: linear-gradient(155deg, #171d26 0%, #0e1218 100%);
+      transform: rotateY(-10deg) rotateX(7deg);
+      transform-origin: center center;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -2px 0 rgba(0, 0, 0, 0.4),
+        0 3px 0 #2c3647,
+        0 6px 0 #1e2532,
+        0 9px 0 #141922,
+        0 22px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .code-bubble::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 12px;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.08) 0%,
+        rgba(255, 255, 255, 0.02) 28%,
+        transparent 52%,
+        rgba(0, 0, 0, 0.2) 100%
+      );
+    }
+
+    .logo-bubble {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #1f2735 0%, #0e1218 68%, #090b0f 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      transform: translateZ(36px);
+      box-shadow:
+        inset 0 6px 14px rgba(255, 255, 255, 0.24),
+        inset 0 -8px 14px rgba(0, 0, 0, 0.48),
+        inset 0 0 18px rgba(255, 77, 90, 0.16),
+        0 14px 28px rgba(0, 0, 0, 0.58);
+      z-index: 3;
+    }
+
+    .logo-bubble::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 30% 24%,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.1) 22%,
+        rgba(255, 255, 255, 0) 52%,
+        rgba(120, 180, 255, 0.08) 78%,
+        rgba(255, 77, 90, 0.18) 92%,
+        rgba(0, 0, 0, 0.45) 100%
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .logo-bubble::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 17px;
+      width: 30px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0));
+      transform: rotate(-28deg);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .logo-bubble svg,
+    .logo-bubble img {
+      width: 76%;
+      height: 76%;
+      display: block;
+    }
+
+    .reveal {
+      animation: snap-in 0.4s ease-out both;
+    }
+
+    .reveal-d1 { animation-delay: 0.06s; }
+    .reveal-d2 { animation-delay: 0.12s; }
+    .reveal-d3 { animation-delay: 0.18s; }
+    .reveal-d4 { animation-delay: 0.24s; }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(2rem, 4.2vw, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .h1-accent { color: var(--accent); }
+
+    .lead {
+      margin: 0 0 26px;
+      color: var(--muted);
+      font-size: 0.96rem;
+      max-width: 50ch;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 5px 5px 0 var(--shadow);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 2px solid var(--border);
+      background: #0d1015;
+      font-size: 0.76rem;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+
+    .px-dots {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .px-dots span {
+      width: 8px;
+      height: 8px;
+      background: var(--border-hi);
+    }
+
+    .px-dots span:first-child { background: var(--accent); }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: #dbe4f0;
+    }
+
+    .k { color: var(--accent-hi); font-weight: 700; }
+    .t { color: #7cc4ff; }
+    .c { color: #647082; }
+    .n { color: #f4be75; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 8px 0 56px;
+    }
+
+    .stat {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      padding: 16px 18px;
+      transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .stat:hover {
+      transform: translate(-2px, -2px);
+      border-color: var(--accent);
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+
+    .stat.hi {
+      border-color: var(--accent-dark);
+    }
+
+    .stat-val {
+      font-size: 1.5rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stat.hi .stat-val { color: var(--accent-hi); }
+
+    .stat-lbl {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    section {
+      padding: 20px 0 44px;
+    }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .sec-tag {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      letter-spacing: 0.06em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+    }
+
+    .section-sub {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      max-width: 70ch;
+    }
+
+    .section-sub a {
+      color: var(--text);
+      border-bottom: 2px solid var(--accent-dark);
+    }
+
+    .section-sub a:hover { border-bottom-color: var(--accent); }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .chart-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      padding: 18px;
+      transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .chart-card:hover {
+      transform: translate(-2px, -2px);
+      border-color: var(--border-hi);
+      box-shadow: 6px 6px 0 var(--shadow);
+    }
+
+    .chart-title {
+      font-weight: 800;
+      font-size: 0.94rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .chart-note {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px dashed var(--border);
+    }
+
+    .bar-row { margin-bottom: 14px; }
+    .bar-row:last-child { margin-bottom: 0; }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .bar-name {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .bar-val {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .bar-row.is-pin .bar-name { color: var(--text); }
+    .bar-row.is-pin .bar-val { color: var(--accent-hi); font-weight: 800; }
+
+    .track {
+      height: 14px;
+      background: #0a0c10;
+      border: 2px solid var(--border);
+      padding: 1px;
+    }
+
+    .fill {
+      height: 100%;
+      width: var(--pct);
+      min-width: 6px;
+      transition: width 0.85s steps(14, end);
+    }
+
+    .js-ready .fill:not(.in-view) {
+      width: 0;
+      min-width: 0;
+    }
+
+    .fill.pin {
+      background: repeating-linear-gradient(
+        90deg,
+        var(--accent) 0 8px,
+        #c92a3a 8px 10px
+      );
+    }
+
+    .fill.blood {
+      background: repeating-linear-gradient(
+        90deg,
+        var(--blood) 0 8px,
+        #356ac4 8px 10px
+      );
+    }
+
+    .fill.rust {
+      background: repeating-linear-gradient(
+        90deg,
+        var(--rust) 0 8px,
+        #b8632d 8px 10px
+      );
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 12px;
+      border-bottom: 2px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: #0d1015;
+    }
+
+    tbody tr:hover { background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
+
+    td.num { font-variant-numeric: tabular-nums; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      background: var(--accent);
+      color: #fff;
+      margin-left: 8px;
+      vertical-align: middle;
+      letter-spacing: 0.04em;
+    }
+
+    .quickstart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .copy-btn {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      color: var(--muted);
+      padding: 2px 8px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    footer {
+      border-top: 2px solid var(--border);
+      margin-top: 20px;
+      padding: 26px 0 44px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    footer .links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    footer a:hover { color: var(--accent-hi); }
+
+    @keyframes bg-drift {
+      from { background-position: 0 0; }
+      to { background-position: 16px 16px; }
+    }
+
+    @keyframes snap-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body, .reveal { animation: none !important; }
+      .fill, .stat, .chart-card, .btn { transition: none !important; }
+      .js-ready .fill:not(.in-view) { width: var(--pct); min-width: 6px; }
+    }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; padding-top: 36px; }
+      .hero-stage { padding: 12px 24px 36px 4px; }
+      .code-bubble { transform: rotateY(-8deg) rotateX(6deg); }
+      .logo-bubble { width: 92px; height: 92px; border-radius: 50%; right: 0; bottom: -2px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .quickstart-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      .nav-links a.hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <img class="pixel" src="logo.svg" alt="nanopin pixel logo">
+        <span>nanopin</span>
+      </a>
+      <div class="nav-links">
+        <a class="hide-sm" href="#benchmarks">benchmarks</a>
+        <a class="hide-sm" href="#quickstart">quickstart</a>
+        <a href="https://github.com/lettermantest/pin/blob/main/SPEC.md">spec</a>
+        <a href="https://github.com/lettermantest/pin">github ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero">
+      <div class="reveal">
+        <h1>Small language.<br><span class="h1-accent">Native speed.</span></h1>
+        <p class="lead">
+          nanopin is an ultra-small, agent-first programming language built for smaller work. It transpiles 1:1 to clean C99 and compiles into tiny native executables with zero hidden allocations.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#benchmarks">Benchmarks</a>
+          <a class="btn" href="https://github.com/lettermantest/pin">lettermantest/pin</a>
+        </div>
+      </div>
+
+      <div class="hero-stage reveal reveal-d2">
+        <div class="panel code-bubble">
+          <div class="panel-head">
+            <span class="px-dots"><span></span><span></span><span></span></span>
+            <span>examples/demo.pin</span>
+          </div>
+<pre><span class="c">// Structs, functions, recursion</span>
+<span class="k">T</span> <span class="t">V2</span> {
+    x: <span class="t">i64</span>
+    y: <span class="t">i64</span>
+}
+
+<span class="k">F</span> dot(a: <span class="t">V2</span>, b: <span class="t">V2</span>) -> <span class="t">i64</span> {
+    <span class="k">^</span> a.x * b.x + a.y * b.y
+}
+
+<span class="k">F</span> fib(n: <span class="t">i64</span>) -> <span class="t">i64</span> {
+    <span class="k">?</span> n &lt;= <span class="n">1</span> {
+        <span class="k">^</span> n
+    }
+    <span class="k">^</span> fib(n - <span class="n">1</span>) + fib(n - <span class="n">2</span>)
+}
+
+<span class="k">F</span> main() {
+    <span class="k">v</span> a: <span class="t">V2</span> = {<span class="n">3</span>, <span class="n">4</span>}
+    <span class="k">v</span> b: <span class="t">V2</span> = {<span class="n">5</span>, <span class="n">6</span>}
+    pi(dot(a, b))   <span class="c">// 39</span>
+    pi(fib(<span class="n">20</span>))     <span class="c">// 6765</span>
+}</pre>
+        </div>
+        <div class="logo-bubble" aria-hidden="true">
+          <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true">
+            <polygon points="9.82,1.64 10.68,1.74 10.80,2.41 9.90,2.31" fill="#1a1f29"/>
+            <polygon points="10.68,1.74 11.50,1.87 11.65,2.53 10.80,2.41" fill="#1a1f29"/>
+            <polygon points="11.50,1.87 12.26,2.03 12.43,2.68 11.65,2.53" fill="#1a1f29"/>
+            <polygon points="8.96,2.26 9.90,2.31 9.97,3.09 8.99,3.04" fill="#1a1f29"/>
+            <polygon points="9.90,2.31 10.80,2.41 10.90,3.17 9.97,3.09" fill="#ff9aa4"/>
+            <polygon points="10.80,2.41 11.65,2.53 11.78,3.28 10.90,3.17" fill="#ff9aa4"/>
+            <polygon points="11.65,2.53 12.43,2.68 12.59,3.41 11.78,3.28" fill="#ff9aa4"/>
+            <polygon points="12.43,2.68 13.15,2.85 13.32,3.57 12.59,3.41" fill="#1a1f29"/>
+            <polygon points="8.99,3.04 9.97,3.09 10.03,3.95 9.02,3.90" fill="#1a1f29"/>
+            <polygon points="9.97,3.09 10.90,3.17 10.99,4.01 10.03,3.95" fill="#ff9aa4"/>
+            <polygon points="10.90,3.17 11.78,3.28 11.89,4.11 10.99,4.01" fill="#ff4d5a"/>
+            <polygon points="11.78,3.28 12.59,3.41 12.72,4.22 11.89,4.11" fill="#ff4d5a"/>
+            <polygon points="12.59,3.41 13.32,3.57 13.47,4.35 12.72,4.22" fill="#1a1f29"/>
+            <polygon points="8.00,3.89 9.02,3.90 9.05,4.85 8.00,4.84" fill="#1a1f29"/>
+            <polygon points="9.02,3.90 10.03,3.95 10.08,4.88 9.05,4.85" fill="#ff9aa4"/>
+            <polygon points="10.03,3.95 10.99,4.01 11.06,4.94 10.08,4.88" fill="#ff4d5a"/>
+            <polygon points="10.99,4.01 11.89,4.11 11.99,5.01 11.06,4.94" fill="#ff4d5a"/>
+            <polygon points="11.89,4.11 12.72,4.22 12.83,5.10 11.99,5.01" fill="#c92a3a"/>
+            <polygon points="12.72,4.22 13.47,4.35 13.59,5.20 12.83,5.10" fill="#1a1f29"/>
+            <polygon points="6.95,4.85 8.00,4.84 8.00,5.85 6.93,5.86" fill="#1a1f29"/>
+            <polygon points="8.00,4.84 9.05,4.85 9.07,5.86 8.00,5.85" fill="#ff9aa4"/>
+            <polygon points="9.05,4.85 10.08,4.88 10.12,5.88 9.07,5.86" fill="#ff4d5a"/>
+            <polygon points="10.08,4.88 11.06,4.94 11.12,5.92 10.12,5.88" fill="#ff4d5a"/>
+            <polygon points="11.06,4.94 11.99,5.01 12.05,5.97 11.12,5.92" fill="#ff4d5a"/>
+            <polygon points="11.99,5.01 12.83,5.10 12.91,6.03 12.05,5.97" fill="#c92a3a"/>
+            <polygon points="12.83,5.10 13.59,5.20 13.69,6.10 12.91,6.03" fill="#1a1f29"/>
+            <polygon points="5.88,5.88 6.93,5.86 6.92,6.92 5.86,6.93" fill="#1a1f29"/>
+            <polygon points="6.93,5.86 8.00,5.85 8.00,6.91 6.92,6.92" fill="#ff9aa4"/>
+            <polygon points="8.00,5.85 9.07,5.86 9.08,6.92 8.00,6.91" fill="#ff4d5a"/>
+            <polygon points="9.07,5.86 10.12,5.88 10.14,6.93 9.08,6.92" fill="#ff4d5a"/>
+            <polygon points="10.12,5.88 11.12,5.92 11.15,6.95 10.14,6.93" fill="#ff4d5a"/>
+            <polygon points="11.12,5.92 12.05,5.97 12.10,6.98 11.15,6.95" fill="#c92a3a"/>
+            <polygon points="12.05,5.97 12.91,6.03 12.96,7.01 12.10,6.98" fill="#1a1f29"/>
+            <polygon points="2.26,7.04 3.04,7.01 3.02,8.00 2.24,8.00" fill="#1a1f29"/>
+            <polygon points="3.04,7.01 3.90,6.98 3.89,8.00 3.02,8.00" fill="#1a1f29"/>
+            <polygon points="3.90,6.98 4.85,6.95 4.84,8.00 3.89,8.00" fill="#1a1f29"/>
+            <polygon points="4.85,6.95 5.86,6.93 5.85,8.00 4.84,8.00" fill="#1a1f29"/>
+            <polygon points="5.86,6.93 6.92,6.92 6.91,8.00 5.85,8.00" fill="#ff9aa4"/>
+            <polygon points="6.92,6.92 8.00,6.91 8.00,8.00 6.91,8.00" fill="#ff4d5a"/>
+            <polygon points="8.00,6.91 9.08,6.92 9.09,8.00 8.00,8.00" fill="#ff4d5a"/>
+            <polygon points="9.08,6.92 10.14,6.93 10.15,8.00 9.09,8.00" fill="#ff4d5a"/>
+            <polygon points="10.14,6.93 11.15,6.95 11.16,8.00 10.15,8.00" fill="#c92a3a"/>
+            <polygon points="11.15,6.95 12.10,6.98 12.11,8.00 11.16,8.00" fill="#c92a3a"/>
+            <polygon points="12.10,6.98 12.96,7.01 12.98,8.00 12.11,8.00" fill="#1a1f29"/>
+            <polygon points="2.24,8.00 3.02,8.00 3.04,8.99 2.26,8.96" fill="#1a1f29"/>
+            <polygon points="3.02,8.00 3.89,8.00 3.90,9.02 3.04,8.99" fill="#ff9aa4"/>
+            <polygon points="3.89,8.00 4.84,8.00 4.85,9.05 3.90,9.02" fill="#ff4d5a"/>
+            <polygon points="4.84,8.00 5.85,8.00 5.86,9.07 4.85,9.05" fill="#ff4d5a"/>
+            <polygon points="5.85,8.00 6.91,8.00 6.92,9.08 5.86,9.07" fill="#ff4d5a"/>
+            <polygon points="6.91,8.00 8.00,8.00 8.00,9.09 6.92,9.08" fill="#ff4d5a"/>
+            <polygon points="8.00,8.00 9.09,8.00 9.08,9.08 8.00,9.09" fill="#c92a3a"/>
+            <polygon points="9.09,8.00 10.15,8.00 10.14,9.07 9.08,9.08" fill="#c92a3a"/>
+            <polygon points="10.15,8.00 11.16,8.00 11.15,9.05 10.14,9.07" fill="#c92a3a"/>
+            <polygon points="11.16,8.00 12.11,8.00 12.10,9.02 11.15,9.05" fill="#1a1f29"/>
+            <polygon points="3.04,8.99 3.90,9.02 3.95,10.03 3.09,9.97" fill="#1a1f29"/>
+            <polygon points="3.90,9.02 4.85,9.05 4.88,10.08 3.95,10.03" fill="#ff4d5a"/>
+            <polygon points="4.85,9.05 5.86,9.07 5.88,10.12 4.88,10.08" fill="#ff4d5a"/>
+            <polygon points="5.86,9.07 6.92,9.08 6.93,10.14 5.88,10.12" fill="#ff4d5a"/>
+            <polygon points="6.92,9.08 8.00,9.09 8.00,10.15 6.93,10.14" fill="#c92a3a"/>
+            <polygon points="8.00,9.09 9.08,9.08 9.07,10.14 8.00,10.15" fill="#c92a3a"/>
+            <polygon points="9.08,9.08 10.14,9.07 10.12,10.12 9.07,10.14" fill="#c92a3a"/>
+            <polygon points="10.14,9.07 11.15,9.05 11.12,10.08 10.12,10.12" fill="#1a1f29"/>
+            <polygon points="3.09,9.97 3.95,10.03 4.01,10.99 3.17,10.90" fill="#1a1f29"/>
+            <polygon points="3.95,10.03 4.88,10.08 4.94,11.06 4.01,10.99" fill="#edf2f7"/>
+            <polygon points="4.88,10.08 5.88,10.12 5.92,11.12 4.94,11.06" fill="#edf2f7"/>
+            <polygon points="5.88,10.12 6.93,10.14 6.95,11.15 5.92,11.12" fill="#ff4d5a"/>
+            <polygon points="6.93,10.14 8.00,10.15 8.00,11.16 6.95,11.15" fill="#c92a3a"/>
+            <polygon points="8.00,10.15 9.07,10.14 9.05,11.15 8.00,11.16" fill="#c92a3a"/>
+            <polygon points="9.07,10.14 10.12,10.12 10.08,11.12 9.05,11.15" fill="#1a1f29"/>
+            <polygon points="10.12,10.12 11.12,10.08 11.06,11.06 10.08,11.12" fill="#1a1f29"/>
+            <polygon points="2.41,10.80 3.17,10.90 3.28,11.78 2.53,11.65" fill="#1a1f29"/>
+            <polygon points="3.17,10.90 4.01,10.99 4.11,11.89 3.28,11.78" fill="#edf2f7"/>
+            <polygon points="4.01,10.99 4.94,11.06 5.01,11.99 4.11,11.89" fill="#edf2f7"/>
+            <polygon points="4.94,11.06 5.92,11.12 5.97,12.05 5.01,11.99" fill="#9aa7b8"/>
+            <polygon points="8.00,11.16 9.05,11.15 9.02,12.10 8.00,12.11" fill="#1a1f29"/>
+            <polygon points="9.05,11.15 10.08,11.12 10.03,12.05 9.02,12.10" fill="#1a1f29"/>
+            <polygon points="1.87,11.50 2.53,11.65 2.68,12.43 2.03,12.26" fill="#1a1f29"/>
+            <polygon points="2.53,11.65 3.28,11.78 3.41,12.59 2.68,12.43" fill="#edf2f7"/>
+            <polygon points="3.28,11.78 4.11,11.89 4.22,12.72 3.41,12.59" fill="#edf2f7"/>
+            <polygon points="4.11,11.89 5.01,11.99 5.10,12.83 4.22,12.72" fill="#9aa7b8"/>
+            <polygon points="2.03,12.26 2.68,12.43 2.85,13.15 2.22,12.96" fill="#1a1f29"/>
+            <polygon points="2.68,12.43 3.41,12.59 3.57,13.32 2.85,13.15" fill="#edf2f7"/>
+            <polygon points="3.41,12.59 4.22,12.72 4.35,13.47 3.57,13.32" fill="#9aa7b8"/>
+            <polygon points="2.85,13.15 3.57,13.32 3.74,13.97 3.04,13.78" fill="#1a1f29"/>
+          </svg>
+        </div>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat hi reveal reveal-d1">
+        <div class="stat-val">15.40 ms</div>
+        <div class="stat-lbl">Runtime (32.8 MB)</div>
+      </div>
+      <div class="stat hi reveal reveal-d2">
+        <div class="stat-val">16.4 KB</div>
+        <div class="stat-lbl">Native binary</div>
+      </div>
+      <div class="stat reveal reveal-d3">
+        <div class="stat-val">150.9 ms</div>
+        <div class="stat-lbl">Compile (gcc -O3)</div>
+      </div>
+      <div class="stat reveal reveal-d4">
+        <div class="stat-val">3.26×</div>
+        <div class="stat-lbl">Faster than Rust</div>
+      </div>
+    </div>
+
+    <section id="benchmarks">
+      <div class="sec-head">
+        <span class="sec-tag">01</span>
+        <h2>Benchmarks</h2>
+      </div>
+      <p class="section-sub">
+        Static HTML generator benchmark: <strong>200 cards × 2,000 renders = 32.8 MB</strong> of output, verified with identical SHA-256 across Pin, Blood, and Rust. Numbers are taken directly from <a href="https://github.com/lettermantest/pin">lettermantest/pin</a>.
+      </p>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">Runtime</div>
+          <div class="chart-note">lower is better (ms)</div>
+
+          <div class="bar-row is-pin">
+            <div class="bar-meta"><span class="bar-name">Pin</span><span class="bar-val">15.40 ms</span></div>
+            <div class="track"><div class="fill pin" style="--pct: 30.7%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Blood</span><span class="bar-val">29.86 ms</span></div>
+            <div class="track"><div class="fill blood" style="--pct: 59.5%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Rust</span><span class="bar-val">50.17 ms</span></div>
+            <div class="track"><div class="fill rust" style="--pct: 100%"></div></div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-title">Binary Size</div>
+          <div class="chart-note">lower is better (KB)</div>
+
+          <div class="bar-row is-pin">
+            <div class="bar-meta"><span class="bar-name">Pin</span><span class="bar-val">16.4 KB</span></div>
+            <div class="track"><div class="fill pin" style="--pct: 3.6%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Blood</span><span class="bar-val">198.1 KB</span></div>
+            <div class="track"><div class="fill blood" style="--pct: 44.1%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Rust</span><span class="bar-val">449.5 KB</span></div>
+            <div class="track"><div class="fill rust" style="--pct: 100%"></div></div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-title">Compile Time</div>
+          <div class="chart-note">lower is better (ms)</div>
+
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Blood (warm)</span><span class="bar-val">70.0 ms</span></div>
+            <div class="track"><div class="fill blood" style="--pct: 3.9%"></div></div>
+          </div>
+          <div class="bar-row is-pin">
+            <div class="bar-meta"><span class="bar-name">Pin (gcc -O3)</span><span class="bar-val">150.9 ms</span></div>
+            <div class="track"><div class="fill pin" style="--pct: 8.5%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Rust (rustc -O)</span><span class="bar-val">313.6 ms</span></div>
+            <div class="track"><div class="fill rust" style="--pct: 17.6%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span class="bar-name">Blood (cold)</span><span class="bar-val">1,783.5 ms</span></div>
+            <div class="track"><div class="fill blood" style="--pct: 100%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Language</th>
+              <th>Approach</th>
+              <th>Runtime</th>
+              <th>vs Pin</th>
+              <th>Compile Time</th>
+              <th>Binary Size</th>
+              <th>vs Pin</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Pin</strong><span class="badge">fastest</span></td>
+              <td><code>pin_str</code> + <code>pin_i64</code> (<code>gcc -O3</code>)</td>
+              <td class="num">15.40 ms</td>
+              <td class="num">1.00×</td>
+              <td class="num">150.9 ms</td>
+              <td class="num">16.4 KB</td>
+              <td class="num">1.0×</td>
+            </tr>
+            <tr>
+              <td><strong>Blood</strong></td>
+              <td><code>push_str</code> + <code>push_i64</code></td>
+              <td class="num">29.86 ms</td>
+              <td class="num">1.94×</td>
+              <td class="num">70.0 ms warm / 1,783.5 ms cold</td>
+              <td class="num">198.1 KB</td>
+              <td class="num">12.1×</td>
+            </tr>
+            <tr>
+              <td><strong>Rust</strong></td>
+              <td><code>rustc -O</code>, <code>write!</code></td>
+              <td class="num">50.17 ms</td>
+              <td class="num">3.26×</td>
+              <td class="num">313.6 ms</td>
+              <td class="num">449.5 KB</td>
+              <td class="num">27.4×</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <span class="sec-tag">02</span>
+        <h2>Quick Start</h2>
+      </div>
+      <p class="section-sub">Build the single-file C99 compiler in milliseconds. Override the C compiler with <code>PIN_CC=clang</code>.</p>
+
+      <div class="quickstart-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <span>build &amp; run</span>
+            <button class="copy-btn" type="button" data-copy="build-cmd">Copy</button>
+          </div>
+<pre id="build-cmd">cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
+./pin run examples/hello.pin
+./pin build examples/demo.pin -O3 -o demo
+./pin c examples/hello.pin</pre>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span>agent skill</span>
+            <button class="copy-btn" type="button" data-copy="skill-cmd">Copy</button>
+          </div>
+<pre id="skill-cmd">Install the Pin skill from
+https://raw.githubusercontent.com/lettermantest/pin/main/skills/pin/SKILL.md
+into your global skills directory as `pin/SKILL.md`.</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="brand">
+        <img class="pixel" src="logo.svg" alt="" width="22" height="22">
+        <span>nanopin</span>
+      </div>
+      <div class="links">
+        <a href="https://github.com/lettermantest/pin">repo</a>
+        <a href="https://github.com/lettermantest/pin/blob/main/SPEC.md">SPEC.md</a>
+        <a href="https://github.com/lettermantest/pin/blob/main/skills/pin/SKILL.md">SKILL.md</a>
+        <a href="logo.svg">logo.svg</a>
+        <a href="logo-wordmark.svg">logo-wordmark.svg</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    if ('IntersectionObserver' in window) {
+      document.documentElement.classList.add('js-ready');
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.querySelectorAll('.fill').forEach((el, i) => {
+              setTimeout(() => el.classList.add('in-view'), i * 70);
+            });
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.2 });
+      document.querySelectorAll('.chart-card').forEach((c) => obs.observe(c));
+    }
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const el = document.getElementById(btn.dataset.copy);
+        if (!el) return;
+        await navigator.clipboard.writeText(el.innerText);
+        const prev = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = prev; }, 1200);
+      });
+    });
+  </script>
+</body>
+</html>
