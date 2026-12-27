@@ -1,5 +1,5 @@
 // Pin (📌) v0.1 compiler — single-file C99 transpiler
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -35,11 +35,20 @@ typedef struct {
 } StrBuf;
 
 typedef struct {
+    char **data;
+    size_t len, cap;
+} StrVec;
+
+typedef struct {
     TokVec toks;
     size_t pos;
     StrBuf out;
     int indent;
     bool has_void_main;
+    const char *src_path;
+    int last_emitted_line;
+    StrVec *included;
+    StrVec *allocs;
 } Parser;
 
 static void die(const char *fmt, ...) {
@@ -297,8 +306,37 @@ static void emit_block(Parser *pr) {
     sb_puts(&pr->out, "}");
 }
 
+static void sv_push(StrVec *v, char *s) {
+    if (v->len == v->cap) {
+        v->cap = v->cap ? v->cap * 2 : 16;
+        v->data = realloc(v->data, v->cap * sizeof(char *));
+        if (!v->data) die("out of memory");
+    }
+    v->data[v->len++] = s;
+}
+
+static bool sv_has(const StrVec *v, const char *s) {
+    for (size_t i = 0; i < v->len; i++)
+        if (strcmp(v->data[i], s) == 0) return true;
+    return false;
+}
+
+static void emit_line(Parser *pr, int line) {
+    if (!pr->src_path || line <= 0 || line == pr->last_emitted_line) return;
+    pr->last_emitted_line = line;
+    char num[32];
+    snprintf(num, sizeof(num), "#line %d \"", line);
+    sb_puts(&pr->out, num);
+    for (const char *p = pr->src_path; *p; p++) {
+        if (*p == '\\' || *p == '"') sb_putc(&pr->out, '\\');
+        sb_putc(&pr->out, *p);
+    }
+    sb_puts(&pr->out, "\"\n");
+}
+
 static void emit_stmt(Parser *pr) {
     Tok t = peek(pr);
+    emit_line(pr, t.line);
     sb_indent(&pr->out, pr->indent);
     if (tok_is(t, "v")) {
         next(pr);
@@ -412,15 +450,60 @@ static void emit_params(Parser *pr) {
     sb_putc(&pr->out, ')');
 }
 
+static char *read_file(const char *path);
+static void parse_file_into(const char *path, StrBuf *out, StrVec *included, StrVec *allocs);
+
+static char *resolve_include(const char *base_file, const char *inc_name) {
+    char *joined = NULL;
+    if (inc_name[0] == '/') {
+        joined = strdup(inc_name);
+    } else {
+        const char *slash = strrchr(base_file, '/');
+        if (slash) {
+            size_t dlen = (size_t)(slash - base_file + 1);
+            joined = malloc(dlen + strlen(inc_name) + 1);
+            if (!joined) die("out of memory");
+            memcpy(joined, base_file, dlen);
+            strcpy(joined + dlen, inc_name);
+        } else {
+            joined = strdup(inc_name);
+        }
+    }
+    char *real = realpath(joined, NULL);
+    if (real) {
+        free(joined);
+        return real;
+    }
+    return joined;
+}
+
 static void emit_top(Parser *pr) {
     Tok t = next(pr);
     if (tok_is(t, "I")) {
         Tok nxt = peek(pr);
-        sb_puts(&pr->out, "#include ");
         if (nxt.kind == TK_STR) {
             next(pr);
+            // I "other.pin" -> inline module include (include-once)
+            if (nxt.len > 6 && strncmp(nxt.text + nxt.len - 5, ".pin\"", 5) == 0) {
+                char *name = malloc(nxt.len - 1);
+                if (!name) die("out of memory");
+                memcpy(name, nxt.text + 1, nxt.len - 2);
+                name[nxt.len - 2] = '\0';
+                char *resolved = resolve_include(pr->src_path, name);
+                free(name);
+                if (!sv_has(pr->included, resolved)) {
+                    sv_push(pr->included, resolved);
+                    parse_file_into(resolved, &pr->out, pr->included, pr->allocs);
+                    pr->last_emitted_line = -1;
+                } else {
+                    free(resolved);
+                }
+                return;
+            }
+            sb_puts(&pr->out, "#include ");
             sb_putn(&pr->out, nxt.text, nxt.len);
         } else if (nxt.kind == TK_OP && nxt.len == 1 && nxt.text[0] == '<') {
+            sb_puts(&pr->out, "#include ");
             next(pr);
             sb_putc(&pr->out, '<');
             while (peek(pr).kind != TK_EOF &&
@@ -432,11 +515,12 @@ static void emit_top(Parser *pr) {
             next(pr);
             sb_putc(&pr->out, '>');
         } else {
-            tok_err(nxt, "expected \"header.h\" or <header.h> after I");
+            tok_err(nxt, "expected \"header.h\", \"file.pin\", or <header.h> after I");
         }
         sb_putc(&pr->out, '\n');
         return;
     }
+    emit_line(pr, t.line);
     if (tok_is(t, "T")) {
         Tok name = expect(pr, TK_ID, "struct name");
         expect(pr, TK_LBRACE, "{");
@@ -535,10 +619,28 @@ static char *read_file(const char *path) {
     return buf;
 }
 
-static StrBuf compile_pin_to_c(const char *src) {
+static void parse_file_into(const char *path, StrBuf *out, StrVec *included, StrVec *allocs) {
+    char *src = read_file(path);
+    sv_push(allocs, src);
     Parser pr = {0};
     pr.toks = lex(src);
-    sb_puts(&pr.out,
+    pr.out = *out;
+    pr.src_path = path;
+    pr.last_emitted_line = -1;
+    pr.included = included;
+    pr.allocs = allocs;
+    while (peek(&pr).kind != TK_EOF) emit_top(&pr);
+    free(pr.toks.data);
+    *out = pr.out;
+}
+
+static StrBuf compile_pin_to_c(const char *path) {
+    StrBuf out = {0};
+    StrVec included = {0};
+    StrVec allocs = {0};
+    char *real = realpath(path, NULL);
+    sv_push(&included, real ? real : strdup(path));
+    sb_puts(&out,
         "/* generated by pin */\n"
         "#include <stdbool.h>\n"
         "#include <stdint.h>\n"
@@ -561,10 +663,32 @@ static StrBuf compile_pin_to_c(const char *src) {
         "  while(u>=100){uint64_t q=u/100; p-=2; memcpy(p,D+(u-q*100)*2,2); u=q;}\n"
         "  if(u>=10){p-=2; memcpy(p,D+u*2,2);} else {*--p=(char)('0'+u);}\n"
         "  uint64_t n=(uint64_t)(t+20-p); memcpy(d,p,n); return neg+n;\n"
-        "}\n\n");
-    while (peek(&pr).kind != TK_EOF) emit_top(&pr);
-    free(pr.toks.data);
-    return pr.out;
+        "}\n"
+        "#ifdef PIN_CHECK\n"
+        "static inline uint64_t pin_chk(int64_t i,int64_t n,const char* f,int l){\n"
+        "  if(i<0||i>=n){fprintf(stderr,\"pin: bounds error at %s:%d: index %lld out of [0, %lld)\\n\",f,l,(long long)i,(long long)n);abort();}\n"
+        "  return (uint64_t)i;\n"
+        "}\n"
+        "#define pin_at(a,i,n) ((a)[pin_chk((int64_t)(i),(int64_t)(n),__FILE__,__LINE__)])\n"
+        "#else\n"
+        "#define pin_at(a,i,n) ((a)[(i)])\n"
+        "#endif\n"
+        "#define pin_vec_push(v,x) do{ \\\n"
+        "  if((v).len==(v).cap){ \\\n"
+        "    uint64_t _nc=(v).cap?(v).cap*2:8; \\\n"
+        "    void* _np=realloc((v).data,_nc*sizeof(*(v).data)); \\\n"
+        "    if(!_np){fprintf(stderr,\"pin: out of memory\\n\");abort();} \\\n"
+        "    (v).data=_np; (v).cap=_nc; \\\n"
+        "  } \\\n"
+        "  (v).data[(v).len++]=(x); \\\n"
+        "}while(0)\n"
+        "#define pin_vec_free(v) do{free((v).data);(v).data=NULL;(v).len=0;(v).cap=0;}while(0)\n\n");
+    parse_file_into(path, &out, &included, &allocs);
+    for (size_t i = 0; i < included.len; i++) free(included.data[i]);
+    free(included.data);
+    for (size_t i = 0; i < allocs.len; i++) free(allocs.data[i]);
+    free(allocs.data);
+    return out;
 }
 
 static int run_cmd(char *const argv[]) {
@@ -595,9 +719,7 @@ static bool is_cc_flag(const char *a) {
 
 static void build_exe(const char *in_path, const char *out_path, const char *opt,
                       char **extra, int n_extra) {
-    char *src = read_file(in_path);
-    StrBuf c = compile_pin_to_c(src);
-    free(src);
+    StrBuf c = compile_pin_to_c(in_path);
     char cpath[] = "/tmp/pin_XXXXXX";
     int fd = mkstemp(cpath);
     if (fd < 0) die("mkstemp failed");
@@ -640,11 +762,9 @@ int main(int argc, char **argv) {
         die("usage: pin [c|build|run] <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
     }
     if (strcmp(cmd, "c") == 0) {
-        char *src = read_file(in);
-        StrBuf c = compile_pin_to_c(src);
+        StrBuf c = compile_pin_to_c(in);
         fwrite(c.data, 1, c.len, stdout);
         free(c.data);
-        free(src);
         return 0;
     }
     if (strcmp(cmd, "build") == 0) {
@@ -655,6 +775,7 @@ int main(int argc, char **argv) {
         for (int i = 3; i < argc; i++) {
             if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) out = argv[++i];
             else if (strncmp(argv[i], "-O", 2) == 0) opt = argv[i];
+            else if (strcmp(argv[i], "--check") == 0) extra[n_extra++] = "-DPIN_CHECK";
             else if (is_cc_flag(argv[i])) extra[n_extra++] = argv[i];
             else die("unknown flag: %s", argv[i]);
         }
@@ -672,6 +793,7 @@ int main(int argc, char **argv) {
         while (start < argc) {
             if (strcmp(argv[start], "--") == 0) { start++; break; }
             if (strncmp(argv[start], "-O", 2) == 0) opt = argv[start++];
+            else if (strcmp(argv[start], "--check") == 0) { extra[n_extra++] = "-DPIN_CHECK"; start++; }
             else if (is_cc_flag(argv[start])) extra[n_extra++] = argv[start++];
             else break;
         }

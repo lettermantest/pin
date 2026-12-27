@@ -3,17 +3,17 @@
 Minimal, regular, low-token language that transpiles 1:1 to C99 for fast compile, fast runtime, and minimal RAM. No GC, no runtime, no hidden allocations.
 
 ## CLI
-- `pin <file.pin> [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (shorthand for `pin run`).
-- `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
-- `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — build to a temp binary, run it, remove it.
-- `pin c <file.pin>` — emit generated C99 to stdout.
+- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (shorthand for `pin run`).
+- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
+- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — build to a temp binary, run it, remove it.
+- `pin c <file.pin>` — emit generated C99 (with `#line` directives) to stdout.
 
 ## Types
 `i8` `i32` `i64` `u8` `u32` `u64` `f32` `f64` `b` (bool) `s` (`const char*`) `v` (void)
 Pointers: `*T` (e.g. `*i64`). Fixed arrays: `T[N]` (e.g. `i64[8]`). User structs by name.
 
 ## Top-Level Declarations
-- Include C header: `I <raylib.h>` or `I "game.h"`
+- Include module or C header: `I "util.pin"` (include-once, relative to file), `I <raylib.h>`, or `I "game.h"`
 - Struct: `T Name { field: type, field2: type }` (comma optional)
 - Function: `F name(a: type, b: type) -> ret { ... }` (omit `-> ret` for `void`; `F main() -> i32` or `F main()`)
 - Extern C: `E name(a: type) -> ret` (use `...` for variadic C functions)
@@ -36,6 +36,8 @@ Pointers: `*T` (e.g. `*i64`). Fixed arrays: `T[N]` (e.g. `i64[8]`). User structs
 - `ps(s)` — print string + newline
 - `pin_str(dst, "literal")` — compile-time-length `memcpy` into `dst`, returns bytes written
 - `pin_i64(dst, i64)` — fast 2-digit-LUT decimal append into `dst`, returns bytes written
+- `pin_at(arr, idx, len)` — array index; raw `arr[idx]` by default, aborts with `.pin` file:line under `--check`
+- `pin_vec_push(vec, val)` / `pin_vec_free(vec)` — dynamic array helpers for any `{ data: *T, len: u64, cap: u64 }` struct
 
 ## Expressions
 Standard C expressions: `+ - * / % == != < <= > >= && || & | ^ << >>`, unary `! - ~ * &`, postfix `()` `[]` `.` `->`, literals (`42`, `3.14`, `"str"`, `'c'`, `true`, `false`).

@@ -15,16 +15,17 @@ cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
 Transpiling takes ~2 ms; total build time is dominated by `cc` (~120–150 ms with `-pipe`). Override C compiler with `PIN_CC=clang` (or `gcc`, `tcc`).
 
 ## CLI
-- `pin <file.pin> [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (default shorthand).
-- `pin build <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile + compile native exe (default `-o` strips `.pin`, default `-O2`).
-- `pin run <file.pin> [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — compile to temp binary, run it, delete it.
-- `pin c <file.pin>` — emit generated C99 to stdout (use to debug `cc` errors).
+- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (default shorthand).
+- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile + compile native exe (default `-o` strips `.pin`, default `-O2`).
+- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — compile to temp binary, run it, delete it.
+- `pin c <file.pin>` — emit generated C99 (with `#line` source maps) to stdout.
 
 ## Syntax Reference (LL(1), brace-delimited, no indentation rules)
 
 ### Top-level declarations
 | Form | Meaning | C99 output |
 |---|---|---|
+| `I "util.pin"` | Include Pin module (once, relative) | Inlined top-level items |
 | `I <raylib.h>` / `I "foo.h"` | Include C header | `#include <raylib.h>` |
 | `T Name { a: i64, b: f64 }` | Struct (comma optional) | `typedef struct { int64_t a; double b; } Name;` |
 | `F name(a: i64) -> i64 { ... }` | Function (`-> ret` omitted = `void`) | `int64_t name(int64_t a) { ... }` |
@@ -55,6 +56,8 @@ Pointers: `*T` (e.g. `*char`, `*FILE`). Fixed arrays: `T[N]` (e.g. `char[65536]`
 - `ps(x)` — print `const char*` + newline
 - `pin_str(dst, "literal")` — compile-time-length `memcpy` into `dst`, returns bytes written
 - `pin_i64(dst, x)` — fast 2-digit-LUT decimal append into `dst`, returns bytes written
+- `pin_at(arr, idx, len)` — zero-cost `arr[idx]`; bounds-checked with `.pin` file:line under `--check`
+- `pin_vec_push(vec, val)` / `pin_vec_free(vec)` — dynamic array ops for any `{ data: *T, len: u64, cap: u64 }` struct
 
 ## Standard Headers Already Included
 Every generated C99 file already includes `<stdbool.h>`, `<stdint.h>`, `<stdio.h>`, `<stdlib.h>`, `<string.h>`. Call `memcpy`, `strlen`, `fopen`, `fwrite`, `fclose`, `snprintf`, `malloc`, `free`, etc. directly — do **not** redeclare them with `E`.
