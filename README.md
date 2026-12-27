@@ -8,7 +8,7 @@ This version of Pin is named **nanopin**, built for smaller work: tiny single-fi
 
 Ultra-small, agent-first programming language that transpiles 1:1 to C99 and compiles into tiny native executables. No GC, no runtime, no hidden allocations.
 
-**Site & Benchmarks:** https://lettermantest.github.io/pin/
+**Site & Benchmarks:** https://lettermantest.github.io/pin/ (generated with [`site.pin`](site.pin))
 
 ## Build & Run
 
