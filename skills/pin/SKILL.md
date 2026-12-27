@@ -58,6 +58,7 @@ Pointers: `*T` (e.g. `*char`, `*FILE`). Fixed arrays: `T[N]` (e.g. `char[65536]`
 - `pin_i64(dst, x)` — fast 2-digit-LUT decimal append into `dst`, returns bytes written
 - `pin_at(arr, idx, len)` — zero-cost `arr[idx]`; bounds-checked with `.pin` file:line under `--check`
 - `pin_vec_push(vec, val)` / `pin_vec_free(vec)` — dynamic array ops for any `{ data: *T, len: u64, cap: u64 }` struct
+- `PinMap` (`v m: PinMap`) — built-in `u64 -> i64` hash map (splitmix64, zero-cost when unused): `pin_map_set(&m, k, v)`, `pin_map_get(&m, k, &out) -> bool`, `pin_map_del(&m, k) -> bool`, `pin_map_free(&m)`
 
 ## Standard Headers Already Included
 Every generated C99 file already includes `<stdbool.h>`, `<stdint.h>`, `<stdio.h>`, `<stdlib.h>`, `<string.h>`. Call `memcpy`, `strlen`, `fopen`, `fwrite`, `fclose`, `snprintf`, `malloc`, `free`, etc. directly — do **not** redeclare them with `E`.

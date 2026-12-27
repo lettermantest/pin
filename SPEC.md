@@ -38,6 +38,7 @@ Pointers: `*T` (e.g. `*i64`). Fixed arrays: `T[N]` (e.g. `i64[8]`). User structs
 - `pin_i64(dst, i64)` — fast 2-digit-LUT decimal append into `dst`, returns bytes written
 - `pin_at(arr, idx, len)` — array index; raw `arr[idx]` by default, aborts with `.pin` file:line under `--check`
 - `pin_vec_push(vec, val)` / `pin_vec_free(vec)` — dynamic array helpers for any `{ data: *T, len: u64, cap: u64 }` struct
+- `PinMap` (`v m: PinMap`) — built-in `u64 -> i64` open-addressing hash map (zero-cost when unused): `pin_map_set(&m, k, v)`, `pin_map_get(&m, k, &out) -> bool`, `pin_map_del(&m, k) -> bool`, `pin_map_free(&m)`
 
 ## Expressions
 Standard C expressions: `+ - * / % == != < <= > >= && || & | ^ << >>`, unary `! - ~ * &`, postfix `()` `[]` `.` `->`, literals (`42`, `3.14`, `"str"`, `'c'`, `true`, `false`).
