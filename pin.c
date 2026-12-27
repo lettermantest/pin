@@ -1,4 +1,4 @@
-// Pin (📌) v0.1 compiler — single-file C99 transpiler
+// Pin (📌) v0.2 compiler — single-file C99 transpiler (common-word syntax + stdlib)
 #define _XOPEN_SOURCE 700
 #include <ctype.h>
 #include <stdarg.h>
@@ -13,9 +13,10 @@
 typedef enum {
     TK_EOF, TK_ID, TK_NUM, TK_STR, TK_CHR,
     TK_LBRACE, TK_RBRACE, TK_LPAREN, TK_RPAREN, TK_LBRACK, TK_RBRACK,
-    TK_COLON, TK_COMMA, TK_DOT, TK_DOTDOT, TK_ARROW, TK_EQ, TK_Q, TK_BANG,
-    TK_TILDE, TK_CARET, TK_STAR, TK_OP
+    TK_COLON, TK_COMMA, TK_DOT, TK_DOTDOT, TK_ARROW, TK_EQ, TK_STAR, TK_OP
 } TokKind;
+
+static char g_exe_dir[4096];
 
 typedef struct {
     TokKind kind;
@@ -176,10 +177,6 @@ static TokVec lex(const char *src) {
             case ',': k = TK_COMMA; break;
             case '.': k = TK_DOT; break;
             case '=': k = TK_EQ; break;
-            case '?': k = TK_Q; break;
-            case '!': k = TK_BANG; break;
-            case '~': k = TK_TILDE; break;
-            case '^': k = TK_CARET; break;
             case '*': k = TK_STAR; break;
             default: k = TK_OP; break;
         }
@@ -191,10 +188,6 @@ static TokVec lex(const char *src) {
 }
 
 static Tok peek(Parser *pr) { return pr->toks.data[pr->pos]; }
-static Tok peek_at(Parser *pr, size_t off) {
-    size_t i = pr->pos + off;
-    return i < pr->toks.len ? pr->toks.data[i] : pr->toks.data[pr->toks.len - 1];
-}
 static Tok next(Parser *pr) { return pr->toks.data[pr->pos++]; }
 static bool tok_is(Tok t, const char *s) {
     return t.kind == TK_ID && strlen(s) == t.len && strncmp(t.text, s, t.len) == 0;
@@ -206,18 +199,24 @@ static Tok expect(Parser *pr, TokKind k, const char *what) {
 }
 
 static const char *map_scalar_type(Tok t) {
-    if (tok_is(t, "i8"))  return "int8_t";
-    if (tok_is(t, "i32")) return "int32_t";
-    if (tok_is(t, "i64")) return "int64_t";
-    if (tok_is(t, "u8"))  return "uint8_t";
-    if (tok_is(t, "u32")) return "uint32_t";
-    if (tok_is(t, "u64")) return "uint64_t";
-    if (tok_is(t, "f32")) return "float";
-    if (tok_is(t, "f64")) return "double";
-    if (tok_is(t, "b"))   return "bool";
-    if (tok_is(t, "s"))   return "const char*";
-    if (tok_is(t, "v"))   return "void";
+    if (tok_is(t, "i8"))   return "int8_t";
+    if (tok_is(t, "i32"))  return "int32_t";
+    if (tok_is(t, "i64"))  return "int64_t";
+    if (tok_is(t, "u8"))   return "uint8_t";
+    if (tok_is(t, "u32"))  return "uint32_t";
+    if (tok_is(t, "u64"))  return "uint64_t";
+    if (tok_is(t, "f32"))  return "float";
+    if (tok_is(t, "f64"))  return "double";
+    if (tok_is(t, "bool")) return "bool";
+    if (tok_is(t, "str"))  return "const char*";
+    if (tok_is(t, "void")) return "void";
     return NULL;
+}
+
+static bool is_stmt_kw(Tok t) {
+    return tok_is(t, "let") || tok_is(t, "if") || tok_is(t, "else") ||
+           tok_is(t, "while") || tok_is(t, "for") || tok_is(t, "return") ||
+           tok_is(t, "break") || tok_is(t, "continue");
 }
 
 // Parses type + optional array suffix, emitting C declarator with `name`.
@@ -263,8 +262,7 @@ static void emit_expr_until(Parser *pr, bool stop_on_lbrace, bool stop_on_dotdot
                 if (!cont) break;
             }
             if (!first && (t.kind == TK_RBRACE ||
-                           (t.line != last_line && (t.kind == TK_BANG ||
-                            t.kind == TK_Q || t.kind == TK_TILDE || t.kind == TK_CARET))))
+                           (t.line != last_line && is_stmt_kw(t))))
                 break;
             if (t.kind == TK_RPAREN || t.kind == TK_RBRACK || t.kind == TK_COMMA)
                 break;
@@ -338,7 +336,7 @@ static void emit_stmt(Parser *pr) {
     Tok t = peek(pr);
     emit_line(pr, t.line);
     sb_indent(&pr->out, pr->indent);
-    if (tok_is(t, "v")) {
+    if (tok_is(t, "let")) {
         next(pr);
         Tok name = expect(pr, TK_ID, "variable name");
         expect(pr, TK_COLON, ":");
@@ -353,15 +351,15 @@ static void emit_stmt(Parser *pr) {
         sb_puts(&pr->out, ";\n");
         return;
     }
-    if (t.kind == TK_Q) {
+    if (tok_is(t, "if")) {
         next(pr);
         sb_puts(&pr->out, "if (");
         emit_expr_until(pr, true, false, false);
         sb_puts(&pr->out, ") ");
         emit_block(pr);
-        while (peek(pr).kind == TK_BANG) {
+        while (tok_is(peek(pr), "else")) {
             next(pr);
-            if (peek(pr).kind == TK_Q) {
+            if (tok_is(peek(pr), "if")) {
                 next(pr);
                 sb_puts(&pr->out, " else if (");
                 emit_expr_until(pr, true, false, false);
@@ -376,29 +374,29 @@ static void emit_stmt(Parser *pr) {
         sb_putc(&pr->out, '\n');
         return;
     }
-    if (t.kind == TK_TILDE) {
+    if (tok_is(t, "for")) {
         next(pr);
-        // Range for: ~ i: type = start..end { ... }
-        if (peek(pr).kind == TK_ID && peek_at(pr, 1).kind == TK_COLON) {
-            Tok ivar = next(pr);
-            next(pr); // ':'
-            sb_puts(&pr->out, "for (");
-            emit_decl(pr, ivar.text, ivar.len);
-            expect(pr, TK_EQ, "=");
-            sb_puts(&pr->out, " = ");
-            emit_expr_until(pr, false, true, false);
-            expect(pr, TK_DOTDOT, "..");
-            sb_puts(&pr->out, "; ");
-            sb_putn(&pr->out, ivar.text, ivar.len);
-            sb_puts(&pr->out, " < ");
-            emit_expr_until(pr, true, false, false);
-            sb_puts(&pr->out, "; ");
-            sb_putn(&pr->out, ivar.text, ivar.len);
-            sb_puts(&pr->out, "++) ");
-            emit_block(pr);
-            sb_putc(&pr->out, '\n');
-            return;
-        }
+        Tok ivar = expect(pr, TK_ID, "loop variable");
+        expect(pr, TK_COLON, ":");
+        sb_puts(&pr->out, "for (");
+        emit_decl(pr, ivar.text, ivar.len);
+        expect(pr, TK_EQ, "=");
+        sb_puts(&pr->out, " = ");
+        emit_expr_until(pr, false, true, false);
+        expect(pr, TK_DOTDOT, "..");
+        sb_puts(&pr->out, "; ");
+        sb_putn(&pr->out, ivar.text, ivar.len);
+        sb_puts(&pr->out, " < ");
+        emit_expr_until(pr, true, false, false);
+        sb_puts(&pr->out, "; ");
+        sb_putn(&pr->out, ivar.text, ivar.len);
+        sb_puts(&pr->out, "++) ");
+        emit_block(pr);
+        sb_putc(&pr->out, '\n');
+        return;
+    }
+    if (tok_is(t, "while")) {
+        next(pr);
         sb_puts(&pr->out, "while (");
         emit_expr_until(pr, true, false, false);
         sb_puts(&pr->out, ") ");
@@ -406,10 +404,10 @@ static void emit_stmt(Parser *pr) {
         sb_putc(&pr->out, '\n');
         return;
     }
-    if (t.kind == TK_CARET) {
-        Tok caret = next(pr);
+    if (tok_is(t, "return")) {
+        Tok kw = next(pr);
         Tok nxt = peek(pr);
-        if (nxt.kind == TK_RBRACE || nxt.kind == TK_EOF || nxt.line != caret.line) {
+        if (nxt.kind == TK_RBRACE || nxt.kind == TK_EOF || nxt.line != kw.line) {
             sb_puts(&pr->out, "return;\n");
         } else {
             sb_puts(&pr->out, "return ");
@@ -418,8 +416,8 @@ static void emit_stmt(Parser *pr) {
         }
         return;
     }
-    if (tok_is(t, "brk")) { next(pr); sb_puts(&pr->out, "break;\n"); return; }
-    if (tok_is(t, "nxt")) { next(pr); sb_puts(&pr->out, "continue;\n"); return; }
+    if (tok_is(t, "break")) { next(pr); sb_puts(&pr->out, "break;\n"); return; }
+    if (tok_is(t, "continue")) { next(pr); sb_puts(&pr->out, "continue;\n"); return; }
     if (t.kind == TK_LBRACE) { emit_block(pr); sb_putc(&pr->out, '\n'); return; }
     // Expression statement or assignment
     emit_expr_until(pr, false, false, true);
@@ -453,37 +451,64 @@ static void emit_params(Parser *pr) {
 static char *read_file(const char *path);
 static void parse_file_into(const char *path, StrBuf *out, StrVec *included, StrVec *allocs);
 
+static char *join_path(const char *dir, const char *name) {
+    size_t dlen = strlen(dir);
+    size_t nlen = strlen(name);
+    bool need_slash = (dlen > 0 && dir[dlen - 1] != '/');
+    char *out = malloc(dlen + (need_slash ? 1 : 0) + nlen + 1);
+    if (!out) die("out of memory");
+    memcpy(out, dir, dlen);
+    size_t pos = dlen;
+    if (need_slash) out[pos++] = '/';
+    memcpy(out + pos, name, nlen + 1);
+    return out;
+}
+
 static char *resolve_include(const char *base_file, const char *inc_name) {
-    char *joined = NULL;
     if (inc_name[0] == '/') {
-        joined = strdup(inc_name);
+        char *real = realpath(inc_name, NULL);
+        return real ? real : strdup(inc_name);
+    }
+    char *joined = NULL;
+    const char *slash = strrchr(base_file, '/');
+    if (slash) {
+        size_t dlen = (size_t)(slash - base_file);
+        char *dir = malloc(dlen + 1);
+        if (!dir) die("out of memory");
+        memcpy(dir, base_file, dlen);
+        dir[dlen] = '\0';
+        joined = join_path(dir, inc_name);
+        free(dir);
     } else {
-        const char *slash = strrchr(base_file, '/');
-        if (slash) {
-            size_t dlen = (size_t)(slash - base_file + 1);
-            joined = malloc(dlen + strlen(inc_name) + 1);
-            if (!joined) die("out of memory");
-            memcpy(joined, base_file, dlen);
-            strcpy(joined + dlen, inc_name);
-        } else {
-            joined = strdup(inc_name);
-        }
+        joined = strdup(inc_name);
     }
     char *real = realpath(joined, NULL);
-    if (real) {
-        free(joined);
-        return real;
+    if (real) { free(joined); return real; }
+
+    // Fallback: PIN_STD env var or directory containing the pin binary
+    const char *std_dir = getenv("PIN_STD");
+    if (std_dir && *std_dir) {
+        char *alt = join_path(std_dir, inc_name);
+        char *alt_real = realpath(alt, NULL);
+        free(alt);
+        if (alt_real) { free(joined); return alt_real; }
+    }
+    if (g_exe_dir[0]) {
+        char *alt = join_path(g_exe_dir, inc_name);
+        char *alt_real = realpath(alt, NULL);
+        free(alt);
+        if (alt_real) { free(joined); return alt_real; }
     }
     return joined;
 }
 
 static void emit_top(Parser *pr) {
     Tok t = next(pr);
-    if (tok_is(t, "I")) {
+    if (tok_is(t, "use")) {
         Tok nxt = peek(pr);
         if (nxt.kind == TK_STR) {
             next(pr);
-            // I "other.pin" -> inline module include (include-once)
+            // use "other.pin" -> inline module include (include-once)
             if (nxt.len > 6 && strncmp(nxt.text + nxt.len - 5, ".pin\"", 5) == 0) {
                 char *name = malloc(nxt.len - 1);
                 if (!name) die("out of memory");
@@ -515,13 +540,13 @@ static void emit_top(Parser *pr) {
             next(pr);
             sb_putc(&pr->out, '>');
         } else {
-            tok_err(nxt, "expected \"header.h\", \"file.pin\", or <header.h> after I");
+            tok_err(nxt, "expected \"header.h\", \"file.pin\", or <header.h> after use");
         }
         sb_putc(&pr->out, '\n');
         return;
     }
     emit_line(pr, t.line);
-    if (tok_is(t, "T")) {
+    if (tok_is(t, "type")) {
         Tok name = expect(pr, TK_ID, "struct name");
         expect(pr, TK_LBRACE, "{");
         sb_puts(&pr->out, "typedef struct { ");
@@ -538,7 +563,7 @@ static void emit_top(Parser *pr) {
         sb_puts(&pr->out, ";\n\n");
         return;
     }
-    if (tok_is(t, "C")) {
+    if (tok_is(t, "const")) {
         Tok name = expect(pr, TK_ID, "const name");
         expect(pr, TK_COLON, ":");
         sb_puts(&pr->out, "static const ");
@@ -549,8 +574,8 @@ static void emit_top(Parser *pr) {
         sb_puts(&pr->out, ";\n\n");
         return;
     }
-    if (tok_is(t, "E") || tok_is(t, "F")) {
-        bool is_ext = tok_is(t, "E");
+    if (tok_is(t, "extern") || tok_is(t, "fn")) {
+        bool is_ext = tok_is(t, "extern");
         Tok name = expect(pr, TK_ID, "function name");
         bool is_main = (!is_ext && tok_is(name, "main"));
         // Buffer params + return type so we can emit C signature in order.
@@ -602,7 +627,7 @@ static void emit_top(Parser *pr) {
         }
         return;
     }
-    tok_err(t, "expected top-level I, T, F, E, or C");
+    tok_err(t, "expected top-level use, type, fn, extern, or const");
 }
 
 static char *read_file(const char *path) {
@@ -793,6 +818,18 @@ static void build_exe(const char *in_path, const char *out_path, const char *opt
 }
 
 int main(int argc, char **argv) {
+    char *exe_real = realpath(argv[0], NULL);
+    if (exe_real) {
+        char *sl = strrchr(exe_real, '/');
+        if (sl) {
+            size_t dlen = (size_t)(sl - exe_real);
+            if (dlen < sizeof(g_exe_dir)) {
+                memcpy(g_exe_dir, exe_real, dlen);
+                g_exe_dir[dlen] = '\0';
+            }
+        }
+        free(exe_real);
+    }
     if (argc < 2) die("usage: pin [c|build|run] <file.pin> [-o out] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF] [-- args...]");
     const char *cmd = argv[1];
     const char *in = argv[2];

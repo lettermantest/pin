@@ -2,11 +2,9 @@
   <img src="docs/logo-wordmark.svg" alt="nanopin" width="360">
 </p>
 
-# nanopin (Pin)
+# nanopin (Pin v0.2)
 
-This version of Pin is named **nanopin**, built for smaller work: tiny single-file native tools, benchmarks, and tight hot loops.
-
-Ultra-small, agent-first programming language that transpiles 1:1 to C99 and compiles into tiny native executables. No GC, no runtime, no hidden allocations.
+Ultra-small, agent-first programming language built for smaller work: tiny single-file native tools, benchmarks, and tight hot loops. Uses common 1-token keywords (`fn`, `let`, `if`, `else`, `for`, `while`, `return`, `type`, `use`, `const`, `extern`), ships with a lightweight standard library (`std.pin`), and transpiles 1:1 to C99 with no GC, no runtime, and no hidden allocations.
 
 **Site & Benchmarks:** https://lettermantest.github.io/pin/ (generated with [`site.pin`](site.pin))
 
@@ -15,15 +13,26 @@ Ultra-small, agent-first programming language that transpiles 1:1 to C99 and com
 ```sh
 cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
 ./pin run examples/hello.pin
+./pin run examples/std_demo.pin
 ./pin build examples/demo.pin -O3 -o demo
 ./pin c examples/hello.pin
 ```
 
-Override the C compiler with `PIN_CC=clang` (default: `cc`).
+Override the C compiler with `PIN_CC=clang` (default: `cc`). Add `--check` for bounds checking with `.pin` file:line diagnostics.
+
+## Standard Library
+
+Include with `use "std.pin"`:
+
+- **Strings (`Str`):** dynamic buffer, `str_push`, `str_push_i64`, `str_eq`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_split`, `parse_i64`
+- **Vectors:** `VecI64` and `VecStr`
+- **File I/O:** `file_exists`, `read_file`, `write_file`
+- **Math:** `min_i64`, `max_i64`, `clamp_i64`, `abs_i64`
+- **Hash map (preamble):** `PinMap` (`u64 -> i64`)
 
 ## Agent Skill
 
-Give your agent this prompt to install the Pin skill:
+Give your agent this prompt to install the nanopin skill:
 
 ```text
 Install the Pin skill from https://raw.githubusercontent.com/lettermantest/pin/main/skills/pin/SKILL.md into your global skills directory as `pin/SKILL.md`.

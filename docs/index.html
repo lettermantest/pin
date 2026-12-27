@@ -677,25 +677,25 @@
             <span>examples/demo.pin</span>
           </div>
 <pre><span class="c">// Structs, functions, recursion</span>
-<span class="k">T</span> <span class="t">V2</span> {
+<span class="k">type</span> <span class="t">V2</span> {
     x: <span class="t">i64</span>
     y: <span class="t">i64</span>
 }
 
-<span class="k">F</span> dot(a: <span class="t">V2</span>, b: <span class="t">V2</span>) -> <span class="t">i64</span> {
-    <span class="k">^</span> a.x * b.x + a.y * b.y
+<span class="k">fn</span> dot(a: <span class="t">V2</span>, b: <span class="t">V2</span>) -> <span class="t">i64</span> {
+    <span class="k">return</span> a.x * b.x + a.y * b.y
 }
 
-<span class="k">F</span> fib(n: <span class="t">i64</span>) -> <span class="t">i64</span> {
-    <span class="k">?</span> n &lt;= <span class="n">1</span> {
-        <span class="k">^</span> n
+<span class="k">fn</span> fib(n: <span class="t">i64</span>) -> <span class="t">i64</span> {
+    <span class="k">if</span> n &lt;= <span class="n">1</span> {
+        <span class="k">return</span> n
     }
-    <span class="k">^</span> fib(n - <span class="n">1</span>) + fib(n - <span class="n">2</span>)
+    <span class="k">return</span> fib(n - <span class="n">1</span>) + fib(n - <span class="n">2</span>)
 }
 
-<span class="k">F</span> main() {
-    <span class="k">v</span> a: <span class="t">V2</span> = {<span class="n">3</span>, <span class="n">4</span>}
-    <span class="k">v</span> b: <span class="t">V2</span> = {<span class="n">5</span>, <span class="n">6</span>}
+<span class="k">fn</span> main() {
+    <span class="k">let</span> a: <span class="t">V2</span> = {<span class="n">3</span>, <span class="n">4</span>}
+    <span class="k">let</span> b: <span class="t">V2</span> = {<span class="n">5</span>, <span class="n">6</span>}
     pi(dot(a, b))   <span class="c">// 39</span>
     pi(fib(<span class="n">20</span>))     <span class="c">// 6765</span>
 }</pre>

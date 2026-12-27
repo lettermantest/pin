@@ -1,0 +1,71 @@
+// Demonstrates and tests std.pin (Str, VecI64, VecStr, file I/O, PinMap, math)
+use "std.pin"
+
+fn check(ok: bool, msg: str) {
+    if !ok {
+        ps(msg)
+        abort()
+    }
+}
+
+fn main() {
+    // Str buffer
+    let buf: Str
+    str_push(&buf, "nanopin:")
+    str_push_c(&buf, ' ')
+    str_push_i64(&buf, 42)
+    check(str_eq(str_cstr(&buf), "nanopin: 42"), "Str eq failed")
+    check(str_starts_with(str_cstr(&buf), "nano"), "starts_with failed")
+    check(str_ends_with(str_cstr(&buf), "42"), "ends_with failed")
+    check(str_contains(str_cstr(&buf), "pin:"), "contains failed")
+    ps(str_cstr(&buf))
+
+    // File I/O
+    let path: str = "/tmp/nanopin_std_test.txt"
+    check(write_file(path, str_cstr(&buf), buf.len), "write_file failed")
+    check(file_exists(path), "file_exists failed")
+    let loaded: Str = read_file(path)
+    check(str_eq(str_cstr(&loaded), "nanopin: 42"), "read_file mismatch")
+    remove(path)
+    str_free(&loaded)
+    str_free(&buf)
+
+    // VecI64
+    let nums: VecI64
+    for i: i64 = 0..5 {
+        vec_i64_push(&nums, i * 10)
+    }
+    vec_i64_set(&nums, 2, 99)
+    check(vec_i64_get(&nums, 2) == 99, "vec_i64_get/set failed")
+    check(vec_i64_pop(&nums) == 40, "vec_i64_pop failed")
+    check(nums.len == 4, "vec_i64 len failed")
+    vec_i64_free(&nums)
+
+    // str_split + VecStr + parse_i64
+    let parts: VecStr = str_split("10,20,30", ',')
+    check(parts.len == 3, "str_split len failed")
+    let total: i64 = 0
+    for i: u64 = 0..parts.len {
+        total = total + parse_i64(parts.data[i])
+    }
+    check(total == 60, "parse_i64 sum failed")
+    vec_str_free(&parts)
+
+    // PinMap
+    let m: PinMap
+    pin_map_set(&m, 123, 777)
+    let out: i64 = 0
+    check(pin_map_get(&m, 123, &out), "pin_map_get failed")
+    check(out == 777, "pin_map value failed")
+    check(pin_map_del(&m, 123), "pin_map_del failed")
+    check(!pin_map_get(&m, 123, &out), "pin_map_get after del failed")
+    pin_map_free(&m)
+
+    // Math helpers
+    check(min_i64(3, 9) == 3, "min_i64 failed")
+    check(max_i64(3, 9) == 9, "max_i64 failed")
+    check(clamp_i64(15, 0, 10) == 10, "clamp_i64 failed")
+    check(abs_i64(-7) == 7, "abs_i64 failed")
+
+    ps("std_demo: all checks passed")
+}

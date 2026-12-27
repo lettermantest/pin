@@ -1,0 +1,262 @@
+// nanopin (Pin v0.2) standard library
+// Include with: use "std.pin"
+
+// --- Dynamic byte/string buffer ---
+type Str {
+    data: *char
+    len: u64
+    cap: u64
+}
+
+fn str_reserve(b: *Str, need: u64) {
+    let total: u64 = b->len + need + 1
+    if total <= b->cap {
+        return
+    }
+    let ncap: u64 = b->cap ? b->cap * 2 : 64
+    while ncap < total {
+        ncap = ncap * 2
+    }
+    b->data = (char*)realloc(b->data, ncap)
+    if b->data == 0 {
+        ps("pin: out of memory")
+        abort()
+    }
+    b->cap = ncap
+}
+
+fn str_push_n(b: *Str, s: str, n: u64) {
+    str_reserve(b, n)
+    if n > 0 {
+        memcpy(b->data + b->len, s, n)
+    }
+    b->len = b->len + n
+    b->data[b->len] = 0
+}
+
+fn str_push(b: *Str, s: str) {
+    str_push_n(b, s, strlen(s))
+}
+
+fn str_push_c(b: *Str, ch: i32) {
+    str_reserve(b, 1)
+    b->data[b->len] = (char)ch
+    b->len = b->len + 1
+    b->data[b->len] = 0
+}
+
+fn str_push_i64(b: *Str, x: i64) {
+    str_reserve(b, 24)
+    let n: u64 = pin_i64(b->data + b->len, x)
+    b->len = b->len + n
+    b->data[b->len] = 0
+}
+
+fn str_cstr(b: *Str) -> str {
+    if b->data == 0 {
+        return ""
+    }
+    return b->data
+}
+
+fn str_clear(b: *Str) {
+    b->len = 0
+    if b->data != 0 {
+        b->data[0] = 0
+    }
+}
+
+fn str_free(b: *Str) {
+    free(b->data)
+    b->data = 0
+    b->len = 0
+    b->cap = 0
+}
+
+// --- String helpers ---
+fn str_eq(a: str, b: str) -> bool {
+    return strcmp(a, b) == 0
+}
+
+fn str_starts_with(s: str, prefix: str) -> bool {
+    let sl: u64 = strlen(s)
+    let pl: u64 = strlen(prefix)
+    if pl > sl {
+        return false
+    }
+    return memcmp(s, prefix, pl) == 0
+}
+
+fn str_ends_with(s: str, suffix: str) -> bool {
+    let sl: u64 = strlen(s)
+    let xl: u64 = strlen(suffix)
+    if xl > sl {
+        return false
+    }
+    return memcmp(s + (sl - xl), suffix, xl) == 0
+}
+
+fn str_contains(s: str, sub: str) -> bool {
+    return strstr(s, sub) != 0
+}
+
+fn parse_i64(s: str) -> i64 {
+    return (int64_t)strtoll(s, 0, 10)
+}
+
+// --- Dynamic i64 array ---
+type VecI64 {
+    data: *i64
+    len: u64
+    cap: u64
+}
+
+fn vec_i64_push(v: *VecI64, x: i64) {
+    pin_vec_push(*v, x)
+}
+
+fn vec_i64_get(v: *VecI64, i: u64) -> i64 {
+    return pin_at(v->data, i, v->len)
+}
+
+fn vec_i64_set(v: *VecI64, i: u64, x: i64) {
+    pin_at(v->data, i, v->len) = x
+}
+
+fn vec_i64_pop(v: *VecI64) -> i64 {
+    if v->len == 0 {
+        ps("pin: pop on empty VecI64")
+        abort()
+    }
+    v->len = v->len - 1
+    return v->data[v->len]
+}
+
+fn vec_i64_free(v: *VecI64) {
+    pin_vec_free(*v)
+}
+
+// --- Dynamic owned string array ---
+type VecStr {
+    data: **char
+    len: u64
+    cap: u64
+}
+
+fn vec_str_push(v: *VecStr, s: str) {
+    let n: u64 = strlen(s)
+    let copy: *char = (char*)malloc(n + 1)
+    if copy == 0 {
+        ps("pin: out of memory")
+        abort()
+    }
+    memcpy(copy, s, n + 1)
+    pin_vec_push(*v, copy)
+}
+
+fn vec_str_free(v: *VecStr) {
+    for i: u64 = 0..v->len {
+        free(v->data[i])
+    }
+    pin_vec_free(*v)
+}
+
+fn str_split(s: str, delim: i32) -> VecStr {
+    let out: VecStr
+    let start: *char = (char*)s
+    let p: *char = (char*)s
+    while *p != 0 {
+        if *p == delim {
+            let n: u64 = (uint64_t)(p - start)
+            let part: *char = (char*)malloc(n + 1)
+            if part == 0 {
+                ps("pin: out of memory")
+                abort()
+            }
+            if n > 0 {
+                memcpy(part, start, n)
+            }
+            part[n] = 0
+            pin_vec_push(out, part)
+            start = p + 1
+        }
+        p = p + 1
+    }
+    let tail_len: u64 = (uint64_t)(p - start)
+    let tail: *char = (char*)malloc(tail_len + 1)
+    if tail == 0 {
+        ps("pin: out of memory")
+        abort()
+    }
+    if tail_len > 0 {
+        memcpy(tail, start, tail_len)
+    }
+    tail[tail_len] = 0
+    pin_vec_push(out, tail)
+    return out
+}
+
+// --- File I/O ---
+fn file_exists(path: str) -> bool {
+    let fp: *FILE = fopen(path, "rb")
+    if fp == 0 {
+        return false
+    }
+    fclose(fp)
+    return true
+}
+
+fn read_file(path: str) -> Str {
+    let out: Str
+    let fp: *FILE = fopen(path, "rb")
+    if fp == 0 {
+        return out
+    }
+    fseek(fp, 0, 2)
+    let sz: i64 = (int64_t)ftell(fp)
+    fseek(fp, 0, 0)
+    if sz > 0 {
+        str_reserve(&out, (uint64_t)sz)
+        let got: u64 = fread(out.data, 1, (uint64_t)sz, fp)
+        out.len = got
+        out.data[got] = 0
+    } else {
+        str_reserve(&out, 0)
+        out.data[0] = 0
+    }
+    fclose(fp)
+    return out
+}
+
+fn write_file(path: str, data: str, len: u64) -> bool {
+    let fp: *FILE = fopen(path, "wb")
+    if fp == 0 {
+        return false
+    }
+    let ok: bool = true
+    if len > 0 {
+        let wrote: u64 = fwrite(data, 1, len, fp)
+        if wrote != len {
+            ok = false
+        }
+    }
+    fclose(fp)
+    return ok
+}
+
+// --- Math helpers ---
+fn min_i64(a: i64, b: i64) -> i64 {
+    return a < b ? a : b
+}
+
+fn max_i64(a: i64, b: i64) -> i64 {
+    return a > b ? a : b
+}
+
+fn clamp_i64(x: i64, lo: i64, hi: i64) -> i64 {
+    return x < lo ? lo : (x > hi ? hi : x)
+}
+
+fn abs_i64(x: i64) -> i64 {
+    return x < 0 ? 0 - x : x
+}

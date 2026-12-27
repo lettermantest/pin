@@ -1,45 +1,49 @@
-# Pin (📌) v0.1 — Agent-First Native Language
+# nanopin (Pin v0.2) — Common-Word C99 Language + stdlib
 
-Minimal, regular, low-token language that transpiles 1:1 to C99 for fast compile, fast runtime, and minimal RAM. No GC, no runtime, no hidden allocations.
+Minimal, token-efficient language using familiar 1-token keywords (`fn`, `let`, `if`, `else`, `for`, `while`, `return`, `type`, `use`, `const`, `extern`) that transpiles 1:1 to C99. No GC, no runtime, no hidden allocations.
+
+Because `!`, `?`, `~`, and `^` are no longer control-flow keywords, all standard C operators (`!flag`, `cond ? a : b`, `~mask`, `a ^ b`) work naturally everywhere.
 
 ## CLI
-- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` — auto-build and run (shorthand for `pin run`).
-- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]` — transpile and compile to native executable (default `-o` strips `.pin`, default `-O2`, compiler overridable via `PIN_CC`).
-- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]` — build to a temp binary, run it, remove it.
-- `pin c <file.pin>` — emit generated C99 (with `#line` directives) to stdout.
+- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` (shorthand for `pin run`)
+- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]`
+- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]`
+- `pin c <file.pin>` emits generated C99 (with `#line` directives) to stdout
+
+Override compiler with `PIN_CC=clang`. Set `PIN_STD=/path/to/pin` if `std.pin` is not beside the `pin` binary.
 
 ## Types
-`i8` `i32` `i64` `u8` `u32` `u64` `f32` `f64` `b` (bool) `s` (`const char*`) `v` (void)
-Pointers: `*T` (e.g. `*i64`). Fixed arrays: `T[N]` (e.g. `i64[8]`). User structs by name.
+`i8` `i32` `i64` `u8` `u32` `u64` `f32` `f64` `bool` `str` (`const char*`) `void`
+Pointers: `*T` (e.g. `*char`, `*FILE`). Fixed arrays: `T[N]`. User structs by name.
 
 ## Top-Level Declarations
-- Include module or C header: `I "util.pin"` (include-once, relative to file), `I <raylib.h>`, or `I "game.h"`
-- Struct: `T Name { field: type, field2: type }` (comma optional)
-- Function: `F name(a: type, b: type) -> ret { ... }` (omit `-> ret` for `void`; `F main() -> i32` or `F main()`)
-- Extern C: `E name(a: type) -> ret` (use `...` for variadic C functions)
-- Const: `C NAME: type = expr`
+- `use "std.pin"` / `use "util.pin"` (include-once module; checks source dir, `PIN_STD`, then `pin` binary dir)
+- `use <raylib.h>` / `use "game.h"` (`#include`)
+- `type Name { field: type, field2: type }` (comma optional)
+- `fn name(a: type, b: type) -> ret { ... }` (omit `-> ret` for `void`; `fn main()` auto-returns `0`)
+- `extern name(a: type, ...) -> ret`
+- `const NAME: type = expr`
 
 ## Statements
-- Local var: `v name: type = expr` (omit `= expr` for zero-init `{0}`)
-- Assign: `lhs = expr`
-- If / else-if / else: `? cond { ... } ! ? cond2 { ... } ! { ... }`
-- While: `~ cond { ... }`
-- Range for (`[start, end)`): `~ i: type = start..end { ... }`
-- Return: `^ expr` or `^`
-- Break / continue: `brk` / `nxt`
-- Expr / call: `fn(args)`
-- Comments: `// line comment`
+- `let name: type = expr` (omit `= expr` for zero-init `{0}`)
+- `lhs = expr`
+- `if cond { ... } else if cond2 { ... } else { ... }`
+- `while cond { ... }`
+- `for i: type = start..end { ... }` (`[start, end)`)
+- `return expr` / `return`
+- `break` / `continue`
+- `fn(args)`
+- `// line comment`
 
-## Built-in Inline Helpers (emitted in C preamble)
-- `pi(i64)` — print integer + newline
-- `pf(f64)` — print float + newline
-- `ps(s)` — print string + newline
-- `pin_str(dst, "literal")` — compile-time-length `memcpy` into `dst`, returns bytes written
-- `pin_i64(dst, i64)` — fast 2-digit-LUT decimal append into `dst`, returns bytes written
-- `pin_at(arr, idx, len)` — array index; raw `arr[idx]` by default, aborts with `.pin` file:line under `--check`
-- `pin_vec_push(vec, val)` / `pin_vec_free(vec)` — dynamic array helpers for any `{ data: *T, len: u64, cap: u64 }` struct
-- `PinMap` (`v m: PinMap`) — built-in `u64 -> i64` open-addressing hash map (zero-cost when unused): `pin_map_set(&m, k, v)`, `pin_map_get(&m, k, &out) -> bool`, `pin_map_del(&m, k) -> bool`, `pin_map_free(&m)`
+## Built-in Preamble Helpers
+- `pi(i64)`, `pf(f64)`, `ps(str)`
+- `pin_str(dst, "literal")`, `pin_i64(dst, i64)`
+- `pin_at(arr, idx, len)` (raw index by default; bounds-checked under `--check`)
+- `pin_vec_push(vec, val)` / `pin_vec_free(vec)`
+- `PinMap` (`u64 -> i64`): `pin_map_set`, `pin_map_get`, `pin_map_del`, `pin_map_free`
 
-## Expressions
-Standard C expressions: `+ - * / % == != < <= > >= && || & | ^ << >>`, unary `! - ~ * &`, postfix `()` `[]` `.` `->`, literals (`42`, `3.14`, `"str"`, `'c'`, `true`, `false`).
-Casting uses C syntax `(type)expr` or Pin scalar type names inside parens are rewritten? Use standard C cast `(int64_t)expr` or helper functions.
+## Standard Library (`use "std.pin"`)
+- **Strings (`Str`):** `str_reserve`, `str_push`, `str_push_n`, `str_push_c`, `str_push_i64`, `str_cstr`, `str_clear`, `str_free`, `str_eq`, `str_starts_with`, `str_ends_with`, `str_contains`, `str_split`, `parse_i64`
+- **Vectors:** `VecI64` (`vec_i64_push`, `vec_i64_get`, `vec_i64_set`, `vec_i64_pop`, `vec_i64_free`), `VecStr` (`vec_str_push`, `vec_str_free`)
+- **File I/O:** `file_exists(path)`, `read_file(path) -> Str`, `write_file(path, data, len) -> bool`
+- **Math:** `min_i64`, `max_i64`, `clamp_i64`, `abs_i64`

@@ -1,9 +1,9 @@
-// Hello World in Pin
-F main() {
-    ps("hello from pin")
-    v s: i64 = 0
-    ~ i: i64 = 1..11 {
-        s = s + i
+// Hello World in nanopin
+fn main() {
+    ps("hello from nanopin")
+    let sum: i64 = 0
+    for i: i64 = 1..11 {
+        sum = sum + i
     }
-    pi(s)
+    pi(sum)
 }
