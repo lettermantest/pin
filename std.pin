@@ -214,6 +214,10 @@ fn read_file(path: str) -> Str {
     }
     fseek(fp, 0, 2)
     let sz: i64 = (int64_t)ftell(fp)
+    if sz < 0 {
+        fclose(fp)
+        return out
+    }
     fseek(fp, 0, 0)
     if sz > 0 {
         str_reserve(&out, (uint64_t)sz)

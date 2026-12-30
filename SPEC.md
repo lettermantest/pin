@@ -5,10 +5,12 @@ Minimal, token-efficient language using familiar 1-token keywords (`fn`, `let`, 
 Because `!`, `?`, `~`, and `^` are no longer control-flow keywords, all standard C operators (`!flag`, `cond ? a : b`, `~mask`, `a ^ b`) work naturally everywhere.
 
 ## CLI
-- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` (shorthand for `pin run`)
-- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]`
-- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]`
+- `pin <file.pin> [--check] [--strict] [--asan] [-O0..-O3] [-lLIB ...] [-- args...]` (shorthand for `pin run`)
+- `pin build <file.pin> [-o out] [--check] [--strict] [--asan] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]`
+- `pin run <file.pin> [--check] [--strict] [--asan] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]`
 - `pin c <file.pin>` emits generated C99 (with `#line` directives) to stdout
+
+`--check` enables array bounds checks with `.pin` file:line diagnostics. `--strict` enables `-Wall -Wextra`. `--asan` enables AddressSanitizer + UBSan + `--check`. Duplicate top-level `type`/`const`/`fn` names are rejected before invoking `cc`, and Pin scalar casts like `(i64)x` / `(u64)x` are rewritten to C99 types automatically.
 
 Override compiler with `PIN_CC=clang`. Set `PIN_STD=/path/to/pin` if `std.pin` is not beside the `pin` binary.
 

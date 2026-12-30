@@ -61,11 +61,13 @@ fn main() {
     check(!pin_map_get(&m, 123, &out), "pin_map_get after del failed")
     pin_map_free(&m)
 
-    // Math helpers
+    // Math helpers + native Pin scalar casts
     check(min_i64(3, 9) == 3, "min_i64 failed")
     check(max_i64(3, 9) == 9, "max_i64 failed")
     check(clamp_i64(15, 0, 10) == 10, "clamp_i64 failed")
     check(abs_i64(-7) == 7, "abs_i64 failed")
+    let cast_v: u64 = (u64)(i64)42
+    check(cast_v == 42, "Pin cast rewrite failed")
 
     ps("std_demo: all checks passed")
 }

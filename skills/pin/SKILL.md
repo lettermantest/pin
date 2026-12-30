@@ -14,9 +14,9 @@ cc -std=c99 -O2 -Wall -Wextra -Werror pin.c -o pin
 Override C compiler with `PIN_CC=clang`. Set `PIN_STD=/dir` if `std.pin` is not beside the `pin` binary.
 
 ## CLI
-- `pin <file.pin> [--check] [-O0..-O3] [-lLIB ...] [-- args...]` (shorthand for `pin run`)
-- `pin build <file.pin> [-o out] [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]`
-- `pin run <file.pin> [--check] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]`
+- `pin <file.pin> [--check] [--strict] [--asan] [-O0..-O3] [-lLIB ...] [-- args...]` (shorthand for `pin run`)
+- `pin build <file.pin> [-o out] [--check] [--strict] [--asan] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread]`
+- `pin run <file.pin> [--check] [--strict] [--asan] [-O0..-O3] [-lLIB -LDIR -IDIR -DDEF -pthread] [-- args...]`
 - `pin c <file.pin>` (emit generated C99 with `#line` directives)
 
 ## Syntax Reference
@@ -56,6 +56,6 @@ Standard C operators (`!`, `? :`, `~`, `^`) all work normally inside expressions
 - Math: `min_i64`, `max_i64`, `clamp_i64`, `abs_i64`
 
 ## Pitfalls
-- Casts inside expressions use C types: `(int64_t)x`, `(uint64_t)x`, `(unsigned char)c`.
-- Run `pin --check file.pin` during development for array bounds checks with `.pin` file:line diagnostics.
-- On `cc` errors, run `pin c file.pin` to inspect the emitted C99.
+- Pin scalar casts like `(i64)x`, `(u64)x`, `(f64)x` are rewritten to C99 types automatically; C pointer casts like `(char*)p` or `(unsigned char)c` also work.
+- Run `pin --asan file.pin` during development to enable `--check` bounds checks plus AddressSanitizer and UBSan (catches leaks, use-after-free, and UB).
+- Run `pin --strict file.pin` for `-Wall -Wextra` warnings, or `pin c file.pin` to inspect emitted C99.
